@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive AI VR & Voice Hub</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .card {
+      background: #1e293b;
+      padding: 2rem;
+      border-radius: 1rem;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      text-align: center;
+      max-width: 480px;
+      width: 90%;
+    }
+    h1 { color: #38bdf8; margin-bottom: 0.5rem; }
+    p { color: #94a3b8; font-size: 0.95rem; }
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 1.5rem;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    button:hover { background: #1d4ed8; }
+    button:active { transform: scale(0.98); }
+    button.secondary { background: #475569; }
+    button.secondary:hover { background: #334155; }
+    #canvas-container {
+      margin-top: 1.5rem;
+      width: 100%;
+      height: 200px;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>AI VR & Voice Experience</h1>
+    <p>Interactive Demo na may Web Speech Audio at 3D Canvas visualizer.</p>
+
+    <div id="canvas-container">
+      <canvas id="vrCanvas"></canvas>
+    </div>
+
+    <div class="btn-group">
+      <button onclick="speakText()">🔊 Magsalita (AI Voice)</button>
+      <button class="secondary" onclick="playBeepSFX()">🎵 Play Sound Effect</button>
+      <button class="secondary" onclick="toggleAnimation()">🌀 Toggle 3D VR Effect</button>
+    </div>
+  </div>
+
+  <script>
+    // Web Audio API Sound Effect (Beep / Cyber SFX)
+    function playBeepSFX() {
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5 note
+      osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.15); // A5 note
+
+      gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.15);
+    }
+
+    // Web Speech API (Text-to-Speech)
+    function speakText() {
+      playBeepSFX();
+      if ('speechSynthesis' in window) {
+        const text = "Kumusta! Maligayang pagdating sa interactive AI voice at VR demo.";
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'tl-PH';
+        window.speechSynthesis.speak(utterance);
+      } else {
+        alert("Hindi supported ang Speech Synthesis sa browser na ito.");
+      }
+    }
+
+    // Interactive 3D Canvas Animation (VR-style wireframe cube)
+    const canvas = document.getElementById('vrCanvas');
+    const ctx = canvas.getContext('2d');
+    let animating = true;
+    let angle = 0;
+
+    function resizeCanvas() {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function drawCube() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const size = 50;
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+
+      // Simple 3D rotating projection
+      const rad = angle * Math.PI / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+
+      const nodes = [
+        [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+        [-1, -1, 1],  [1, -1, 1],  [1, 1, 1],  [-1, 1, 1]
+      ];
+
+      const projected = nodes.map(node => {
+        let x = node[0] * size;
+        let y = node[1] * size;
+        let z = node[2] * size;
+
+        // Rotate Y
+        let x1 = x * cos - z * sin;
+        let z1 = x * sin + z * cos;
+
+        // Rotate X
+        let y2 = y * cos - z1 * sin;
+        let z2 = y * sin + z1 * cos;
+
+        let fov = 200;
+        let scale = fov / (fov + z2 + 150);
+        return [cx + x1 * scale, cy + y2 * scale];
+      });
+
+      const edges = [
+        [0,1],[1,2],[2,3],[3,0],
+        [4,5],[5,6],[6,7],[7,4],
+        [0,4],[1,5],[2,6],[3,7]
+      ];
+
+      ctx.beginPath();
+      edges.forEach(edge => {
+        ctx.moveTo(projected[edge[0]][0], projected[edge[0]][1]);
+        ctx.lineTo(projected[edge[1]][0], projected[edge[1]][1]);
+      });
+      ctx.stroke();
+
+      if (animating) {
+        angle += 1.5;
+        requestAnimationFrame(drawCube);
+      }
+    }
+
+    function toggleAnimation() {
+      animating = !animating;
+      if (animating) drawCube();
+    }
+
+    drawCube();
+  </script>
+</body>
+</html>
